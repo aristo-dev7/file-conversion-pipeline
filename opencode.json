@@ -1,0 +1,21 @@
+{
+  "permission": {
+    "read": {
+      "*": "allow",
+      ".env": "deny",
+      "node_modules/**": "deny",
+      "dist/**": "deny",
+      "fixtures/**": "deny"
+    }
+  },
+  "agent": {
+    "review": {
+      "description": "Read-only code auditor for git diffs",
+      "mode": "subagent",
+      "tools": {
+        "write": false,
+        "edit": false
+      }
+    }
+  }
+}
