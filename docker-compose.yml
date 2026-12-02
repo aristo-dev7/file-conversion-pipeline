@@ -1,0 +1,59 @@
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # MinIO's published images were withdrawn; RustFS is a drop-in S3-compatible
+  # server. The application only depends on the S3 API, not on MinIO itself.
+  s3:
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      RUSTFS_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - s3_data:/data
+    restart: unless-stopped
+
+  # Creates the bucket idempotently once the S3 API is reachable.
+  s3-init:
+    image: amazon/aws-cli:latest
+    depends_on:
+      - s3
+    environment:
+      AWS_ACCESS_KEY_ID: ${MINIO_ACCESS_KEY:-minioadmin}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      AWS_DEFAULT_REGION: ${MINIO_REGION:-us-east-1}
+      AWS_EC2_METADATA_DISABLED: "true"
+      MINIO_BUCKET: ${MINIO_BUCKET:-conversions}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until aws --endpoint-url http://s3:9000 --cli-connect-timeout 2 --cli-read-timeout 5 \
+            s3api head-bucket --bucket "$$MINIO_BUCKET" >/dev/null 2>&1; do
+          if aws --endpoint-url http://s3:9000 --cli-connect-timeout 2 --cli-read-timeout 5 \
+              s3api create-bucket --bucket "$$MINIO_BUCKET" >/dev/null 2>&1; then
+            echo "created bucket $$MINIO_BUCKET"
+            break
+          fi
+          echo "waiting for S3 API..."
+          sleep 2
+        done
+        echo "S3 bucket $$MINIO_BUCKET ready"
+    restart: "no"
+
+volumes:
+  redis_data:
+  s3_data:

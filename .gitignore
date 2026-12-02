@@ -1,6 +1,24 @@
+# Environment
 .env
+.env.*
+!.env.example
+
+# Dependencies and build output
 node_modules/
 dist/
+coverage/
+*.tsbuildinfo
+
+# Runtime artifacts
 tmp/
 fixtures/
 *.log
+
+# Local package downloads
+/minio-*.tgz
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
